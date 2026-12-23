@@ -1,4 +1,4 @@
-![Version](https://img.shields.io/badge/version-1.0.10-blue)
+![Version](https://img.shields.io/badge/version-1.0.11-blue)
 ![Platform](https://img.shields.io/badge/platform-SketchUp-orange)
 ![Language](https://img.shields.io/badge/language-Ruby-red)
 
