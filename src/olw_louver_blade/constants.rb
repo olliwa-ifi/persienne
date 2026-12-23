@@ -1,5 +1,5 @@
 module LouverBlade
-  VERSION = "1.0.9"
+  VERSION = "1.0.10"
  
   # Initialisation de la persistance simple
   @@params = {}

@@ -1,4 +1,4 @@
-# test_single_blade.py
+# test_two_blades.py
 import asyncio
 import json
 import math
@@ -11,7 +11,7 @@ from mcp.client.stdio import stdio_client
 SKRAFT_PATH = r"C:\Program Files\Skraft\skraft.exe"
 SKRAFT_ARGS = ["--mcp", "--remote"]
 
-# Paramètres du test
+# Paramètres
 CM_TO_MM = 10.0
 WAIT_TIMEOUT_S = 60.0
 POLL_INTERVAL_S = 0.5
@@ -23,13 +23,16 @@ EXPECTED_AXIS = 0  # X
 # Profil quadrilatéral dans le plan YZ, en cm.
 PROFILE_YZ_CM = [
     (0.0, 0.0),
-    (0.0, 18.0),
-    (35.0, 57.14),
-    (35.0, 39.13),
+    (0.0, 1.80),
+    (3.50, 5.714),
+    (3.50, 3.913),
 ]
 
 # Longueur d'extrusion sur X, en cm.
-EXTRUSION_LENGTH_CM = 200.0
+EXTRUSION_LENGTH_CM = 20.0
+
+# Décalage de la deuxième lame vers le haut, en mm.
+SECOND_BLADE_Z_OFFSET_MM = 50.0
 
 
 def _text_of(result) -> str:
@@ -56,14 +59,19 @@ async def _call_json(session, name: str, arguments: dict) -> dict:
     try:
         return json.loads(text)
     except json.JSONDecodeError as exc:
-        raise RuntimeError(f"Réponse JSON invalide de {name}: {text}") from exc
+        raise RuntimeError(
+            f"Réponse JSON invalide de {name}: {text}"
+        ) from exc
 
 
 async def _get_state(session) -> dict:
     return await _call_json(session, "tool_state", {})
 
 
-async def _wait_until_ready(session, timeout: float = WAIT_TIMEOUT_S) -> dict:
+async def _wait_until_ready(
+    session,
+    timeout: float = WAIT_TIMEOUT_S,
+) -> dict:
     loop = asyncio.get_running_loop()
     deadline = loop.time() + timeout
 
@@ -77,7 +85,9 @@ async def _wait_until_ready(session, timeout: float = WAIT_TIMEOUT_S) -> dict:
 
         await asyncio.sleep(POLL_INTERVAL_S)
 
-    raise TimeoutError(f"SKraft calcule toujours après {timeout:.0f} s.")
+    raise TimeoutError(
+        f"SKraft calcule toujours après {timeout:.0f} s."
+    )
 
 
 async def _send_input(session, item: dict) -> None:
@@ -85,68 +95,70 @@ async def _send_input(session, item: dict) -> None:
 
 
 async def _get_geometry(session) -> dict:
-    return await _call_json(session, "model_geometry", {"volume": True})
+    return await _call_json(
+        session,
+        "model_geometry",
+        {"volume": True},
+    )
 
 
-def _expected_world_bounds_mm():
+def _profile_points_mm(z_offset_mm: float = 0.0) -> list[list[float]]:
+    """Convertit le profil YZ de cm en mm, avec un décalage Z optionnel."""
+    return [
+        [
+            0.0,
+            y_cm * CM_TO_MM,
+            z_cm * CM_TO_MM + z_offset_mm,
+        ]
+        for y_cm, z_cm in PROFILE_YZ_CM
+    ]
+
+
+def _expected_world_bounds_mm(z_offset_mm: float = 0.0):
     ys = [point[0] for point in PROFILE_YZ_CM]
     zs = [point[1] for point in PROFILE_YZ_CM]
 
     return (
-        [0.0, min(ys) * CM_TO_MM, min(zs) * CM_TO_MM],
+        [
+            0.0,
+            min(ys) * CM_TO_MM,
+            min(zs) * CM_TO_MM + z_offset_mm,
+        ],
         [
             EXTRUSION_LENGTH_CM * CM_TO_MM,
             max(ys) * CM_TO_MM,
-            max(zs) * CM_TO_MM,
+            max(zs) * CM_TO_MM + z_offset_mm,
         ],
     )
 
 
 def _profile_area_cm2(profile) -> float:
-    """Aire du polygone avec la formule du lacet."""
+    """Aire du polygone calculée avec la formule du lacet."""
     total = 0.0
+
     for i, (y1, z1) in enumerate(profile):
         y2, z2 = profile[(i + 1) % len(profile)]
         total += y1 * z2 - y2 * z1
+
     return abs(total) / 2.0
 
 
-def _print_geometry_report(data: dict, parts_before: int) -> None:
-    parts = data.get("parts", [])
-    expected_count = parts_before + 1
-
-    print("\nRéponse complète de model_geometry :")
-    print(json.dumps(data, indent=2))
-
-    if len(parts) != expected_count:
-        print(
-            f"\nERREUR : {len(parts)} pièce(s) trouvée(s), "
-            f"{expected_count} attendue(s)."
-        )
-        return
-
-    part = parts[-1]
+def _print_part_report(part: dict, index: int, z_offset_mm: float) -> None:
     bounds = (part.get("bounds") or {}).get("world") or {}
     actual_min = bounds.get("min")
     actual_max = bounds.get("max")
 
-    expected_min, expected_max = _expected_world_bounds_mm()
+    expected_min, expected_max = _expected_world_bounds_mm(z_offset_mm)
 
-    print("\nVérification des dimensions (mm) :")
-    print(f"  Min réel      : {actual_min}")
-    print(f"  Min attendu   : {expected_min}")
-    print(f"  Max réel      : {actual_max}")
-    print(f"  Max attendu   : {expected_max}")
-    print(f"  Dimensions API: {part.get('dims')}")
-    print(f"  Volume réel   : {part.get('volume')} mm³")
+    print(f"\n--- Lame {index} ---")
+    print(f"Bornes monde réelles — min : {actual_min}")
+    print(f"Bornes monde réelles — max : {actual_max}")
+    print(f"Bornes monde attendues — min : {expected_min}")
+    print(f"Bornes monde attendues — max : {expected_max}")
+    print(f"Dimensions API : {part.get('dims')}")
+    print(f"Volume réel : {part.get('volume')} mm³")
 
-    if actual_min and actual_max:
-        actual_size = [
-            float(hi) - float(lo)
-            for lo, hi in zip(actual_min, actual_max)
-        ]
-        print(f"  Encombrement monde : {actual_size} mm")
-
+    if actual_min is not None and actual_max is not None:
         bounds_match = all(
             abs(float(actual) - float(expected)) <= TOLERANCE_MM
             for actual_vector, expected_vector in (
@@ -156,58 +168,40 @@ def _print_geometry_report(data: dict, parts_before: int) -> None:
             for actual, expected in zip(actual_vector, expected_vector)
         )
 
-        if bounds_match:
-            print("  Résultat : bornes monde conformes.")
-        else:
-            print("  ALERTE : bornes monde différentes des bornes attendues.")
+        print(
+            "Bornes conformes aux bornes globales attendues : "
+            f"{'oui' if bounds_match else 'non'}"
+        )
 
-    # Examine l'orientation du repère local dans le monde.
     transform = part.get("transform") or {}
     x_axis = transform.get("x_axis")
     y_axis = transform.get("y_axis")
     z_axis = transform.get("z_axis")
-    translation = transform.get("translation")
 
-    print("\nRepère local de la pièce :")
-    print(f"  Translation : {translation}")
+    print("Repère local de la pièce :")
+    print(f"  Translation : {transform.get('translation')}")
     print(f"  Axe X local : {x_axis}")
     print(f"  Axe Y local : {y_axis}")
     print(f"  Axe Z local : {z_axis}")
 
-    if x_axis and y_axis and z_axis:
-        # L'extrusion attendue sur X devrait correspondre à l'axe Z local,
-        # puisque le rapport montre que SKraft représente le prisme ainsi.
-        extrusion_alignment = abs(float(z_axis[0]))
+    # Dans ce relevé, X local correspond à l'extrusion.
+    if x_axis is not None:
+        extrusion_alignment = abs(float(x_axis[0]))
         print(
-            "  Alignement de l'axe Z local avec X monde : "
+            "Alignement de X local avec X monde : "
             f"{extrusion_alignment:.6f}"
         )
 
-        # Rotation du plan du profil autour de X, d'après l'axe X local.
-        angle_deg = math.degrees(
-            math.atan2(float(x_axis[2]), float(x_axis[1]))
+    # Mesure la rotation du profil dans le plan YZ à partir de Y local.
+    if y_axis is not None:
+        profile_rotation_deg = math.degrees(
+            math.atan2(float(y_axis[2]), float(y_axis[1]))
         )
         print(
-            "  Rotation du profil dans le plan YZ : "
-            f"{angle_deg:.3f}°"
+            "Rotation du profil dans le plan YZ : "
+            f"{profile_rotation_deg:.3f}°"
         )
 
-        profile_aligned = (
-            abs(float(x_axis[1]) - 1.0) <= TOLERANCE_MM
-            and abs(float(x_axis[2])) <= TOLERANCE_MM
-            and abs(float(y_axis[1])) <= TOLERANCE_MM
-            and abs(float(y_axis[2]) - 1.0) <= TOLERANCE_MM
-        )
-
-        if profile_aligned:
-            print("  Orientation du profil : alignée sur les axes YZ.")
-        else:
-            print(
-                "  ALERTE : le plan du profil est tourné par rapport "
-                "au repère monde YZ."
-            )
-
-    # Vérifie aussi que le volume est cohérent avec le profil et l'extrusion.
     expected_volume_mm3 = (
         _profile_area_cm2(PROFILE_YZ_CM)
         * CM_TO_MM**2
@@ -216,7 +210,8 @@ def _print_geometry_report(data: dict, parts_before: int) -> None:
     )
     actual_volume = part.get("volume")
 
-    print(f"\nVolume attendu : {expected_volume_mm3:.3f} mm³")
+    print(f"Volume attendu : {expected_volume_mm3:.3f} mm³")
+
     if actual_volume is not None:
         volume_ok = (
             abs(float(actual_volume) - expected_volume_mm3)
@@ -225,7 +220,10 @@ def _print_geometry_report(data: dict, parts_before: int) -> None:
         print(f"Volume cohérent : {'oui' if volume_ok else 'non'}")
 
 
-async def _create_prism(session) -> None:
+async def _create_prism(
+    session,
+    z_offset_mm: float = 0.0,
+) -> None:
     if len(PROFILE_YZ_CM) != 4:
         raise ValueError("Le profil doit contenir exactement 4 sommets.")
 
@@ -235,8 +233,7 @@ async def _create_prism(session) -> None:
     await _send_input(session, {"tool": "prism"})
     await _wait_until_ready(session)
 
-    # Déverrouille puis verrouille l'axe X.
-    await _send_input(session, {"key": {"name": "down"}})
+    # Verrouille l'axe X. Pas de touche "down".
     await _send_input(
         session,
         {"key": {"name": PRISM_AXIS_KEY}},
@@ -251,13 +248,9 @@ async def _create_prism(session) -> None:
             f"attendu {EXPECTED_AXIS}."
         )
 
-    # Envoie les quatre sommets dans le plan YZ.
-    for y_cm, z_cm in PROFILE_YZ_CM:
-        point_mm = [
-            0.0,
-            y_cm * CM_TO_MM,
-            z_cm * CM_TO_MM,
-        ]
+    # Envoie les quatre sommets du profil.
+    # Pour la deuxième lame, chaque sommet est décalé de 50 mm en Z.
+    for point_mm in _profile_points_mm(z_offset_mm):
         await _send_input(session, {"click": {"at": point_mm}})
 
     # Valide le profil et saisit la longueur d'extrusion.
@@ -283,12 +276,51 @@ async def run_test() -> None:
             parts_before = len(geometry_before.get("parts", []))
 
             print(f"Pièces présentes avant le test : {parts_before}")
-            print(f"Nombre de sommets envoyés : {len(PROFILE_YZ_CM)}")
+            print(f"Nombre de sommets par lame : {len(PROFILE_YZ_CM)}")
+            print(
+                "Décalage entre les lames : "
+                f"{SECOND_BLADE_Z_OFFSET_MM} mm sur Z"
+            )
 
-            await _create_prism(session)
+            # Première lame, position d'origine.
+            await _create_prism(session, z_offset_mm=0.0)
+
+            # Deuxième lame, même profil décalé de 50 mm en Z.
+            await _create_prism(
+                session,
+                z_offset_mm=SECOND_BLADE_Z_OFFSET_MM,
+            )
 
             geometry_after = await _get_geometry(session)
-            _print_geometry_report(geometry_after, parts_before)
+            parts_after = geometry_after.get("parts", [])
+            expected_count = parts_before + 2
+
+            print("\nRéponse complète de model_geometry :")
+            print(json.dumps(geometry_after, indent=2))
+
+            print(
+                f"\nPièces après le test : {len(parts_after)} "
+                f"(attendu : {expected_count})"
+            )
+
+            if len(parts_after) != expected_count:
+                print(
+                    "ERREUR : le nombre de pièces n'est pas celui attendu. "
+                    "Les rapports ci-dessous portent sur les deux dernières "
+                    "pièces disponibles."
+                )
+
+            if len(parts_after) >= 2:
+                _print_part_report(
+                    parts_after[-2],
+                    index=1,
+                    z_offset_mm=0.0,
+                )
+                _print_part_report(
+                    parts_after[-1],
+                    index=2,
+                    z_offset_mm=SECOND_BLADE_Z_OFFSET_MM,
+                )
 
 
 async def main() -> None:
