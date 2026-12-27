@@ -360,6 +360,19 @@ def show_louver_3d(parent, louver):
                 parent=window,
             )
 
+    def visu3d_web():
+        try:
+            from web_visualizer import open_louver_web_view
+
+            open_louver_web_view(louver)
+        except Exception as exc:
+            messagebox.showerror(
+                "Erreur de visualisation web",
+                str(exc),
+                parent=window,
+            )
+
+
 
     ttk.Button(
         buttons,
@@ -383,6 +396,12 @@ def show_louver_3d(parent, louver):
         buttons,
         text="Exporter en SKP…",
         command=export_skp,
+    ).pack(side=tk.LEFT, padx=(8, 0))
+
+    ttk.Button(
+        buttons,
+        text="Visu3D web",
+        command=visu3d_web,
     ).pack(side=tk.LEFT, padx=(8, 0))
 
     return window
