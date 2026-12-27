@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Persienne — aperçu 3D</title>
+  <link rel="stylesheet" href="./src/styles.css">
+
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js"></script>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+
+<body>
+  <main class="page">
+    <header class="page-header">
+      <h1>Persienne — configurateur</h1>
+      <p id="status" role="status">Chargement de Python WebAssembly…</p>
+    </header>
+
+    <div class="layout">
+      <form id="louver-form" class="panel">
+        <h2>Paramètres</h2>
+
+        <fieldset>
+          <legend>Origine</legend>
+
+          <label for="origin_x">X (cm)</label>
+          <input id="origin_x" name="origin_x" type="number" step="any" value="60.0" required>
+
+          <label for="origin_y">Y (cm)</label>
+          <input id="origin_y" name="origin_y" type="number" step="any" value="60.0" required>
+
+          <label for="origin_z">Z (cm)</label>
+          <input id="origin_z" name="origin_z" type="number" step="any" value="60.0" required>
+        </fieldset>
+
+        <fieldset>
+          <legend>Dimensions générales</legend>
+
+          <label for="max_height">Hauteur totale (cm)</label>
+          <input id="max_height" name="max_height" type="number" step="any" value="67.5" required>
+
+          <label for="blade_length">Longueur des lames (cm)</label>
+          <input id="blade_length" name="blade_length" type="number" step="any" value="30.0" required>
+        </fieldset>
+
+        <fieldset>
+          <legend>Lames</legend>
+
+          <label for="blade_thickness">Épaisseur (cm)</label>
+          <input id="blade_thickness" name="blade_thickness" type="number" step="any" value="1.2" required>
+
+          <label for="blade_angle">Angle (°)</label>
+          <input id="blade_angle" name="blade_angle" type="number" step="any" value="48.192" required>
+
+          <label for="overlap">Recouvrement (cm)</label>
+          <input id="overlap" name="overlap" type="number" step="any" value="0.7" required>
+        </fieldset>
+
+        <fieldset>
+          <legend>Traverses</legend>
+
+          <label for="stile_depth">Profondeur (cm)</label>
+          <input id="stile_depth" name="stile_depth" type="number" step="any" value="3.5" required>
+
+          <label for="rail_height">Hauteur (cm)</label>
+          <input id="rail_height" name="rail_height" type="number" step="any" value="10.0" required>
+        </fieldset>
+
+        <fieldset>
+          <legend>Option</legend>
+
+          <label class="checkbox-label" for="integrate_blades">
+            <input
+              id="integrate_blades"
+              name="integrate_blades"
+              type="checkbox"
+              checked
+            >
+            Intégrer les extrémités des lames
+          </label>
+        </fieldset>
+
+        <div class="form-actions">
+          <button id="generate-button" type="submit" disabled>
+            Générer l’aperçu
+          </button>
+
+          <button id="clear-button" type="button" class="secondary-button">
+            Effacer puis générer l’aperçu
+          </button>
+        </div>
+
+        <p id="error" class="error" role="alert" hidden></p>
+      </form>
+
+      <section class="panel preview-panel">
+        <h2>Aperçu 3D</h2>
+
+        <div
+          id="viewer3d"
+          aria-label="Aperçu 3D de la persienne"
+        ></div>
+
+        <section class="results">
+          <h2>Résultats des calculs</h2>
+
+          <dl id="results-list">
+            <div>
+              <dt>État</dt>
+              <dd>Remplissez le formulaire et générez l’aperçu.</dd>
+            </div>
+          </dl>
+        </section>
+      </section>
+
+      <aside class="panel history-panel">
+        <h2>Historique des actions</h2>
+        <ol id="action-history" aria-live="polite">
+          <li class="history-empty">Aucune action pour le moment.</li>
+        </ol>
+      </aside>
+    </div>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
