@@ -84,3 +84,6 @@ Le site doit être accessible en HTTPS pour le déploiement public. Pyodide et T
 ## Limites actuelles
 
 Les fonctions d’export du programme Tkinter d’origine — GLB, STEP, SKP et SKraft — ne sont pas portées dans l’application web.
+
+# Demo avec github pages
+[Persienne WebGL](https://olliwa-ifi.github.io/persienne/)
