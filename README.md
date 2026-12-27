@@ -48,3 +48,14 @@ Ce plugin automatise la création de séries de lames de persiennes. Plutôt que
 
 ## 📄 Licence
 Ce projet est distribué sous la licence MIT. Voir le fichier `LICENSE` pour plus de détails.
+
+# EDIT:
+Depuis la publication de ce plugin, des codes python et javascript ont vu le jour:
+
+- [Lire le README du module Python](src/olw_louver_blade_python/README.md)
+    
+    Code python avec les mêmes fonctionnalités que celles du plugin sketchup permettant de visualiser et d'exporter le resultat dans les formats glb ou skp
+    Il permet également d'exporter vers skraft en mode pilotage 
+
+- [Lire le README du module WebGL](src/olw_louver_blade_py_webgl/README.md)
+  
