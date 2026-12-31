@@ -1,7 +1,4 @@
-<<<<<<< HEAD
 # Comparaison entre deux méthodes différentes pour piloter skraft  
-=======
->>>>>>> 30386ae7b38a81bf42b5d1e1a304f795f0c2354f
 Le **cycle de vie de SKraft** : `stdio` avec `--mcp --remote` ne signifie pas nécessairement que le script possède ou démarre une instance autonome. Dans ton cas, cette commande se connecte à une instance SKraft existante. Le script peut tenter de lancer SKraft avec `SKRAFT_CONTROL=1` si aucune instance ne répond, mais il doit ensuite vérifier que la connexion MCP fonctionne.
 
 | Aspect | HTTP local | MCP stdio avec `--remote` |
